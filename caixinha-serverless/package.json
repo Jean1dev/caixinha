@@ -14,7 +14,7 @@
     "@sentry/node": "^7.54.0",
     "amqplib": "^0.10.3",
     "caixinha-core": "1.2.6",
-    "moment": "^2.29.4",
+    "moment": "^2.31.0",
     "mongodb": "^5.4.0"
   },
   "devDependencies": {
