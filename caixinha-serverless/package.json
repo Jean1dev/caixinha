@@ -14,7 +14,7 @@
     "@sentry/node": "^7.54.0",
     "amqplib": "^0.10.3",
     "caixinha-core": "1.2.6",
-    "moment": "^2.29.4",
+    "moment": "^2.31.0",
     "mongodb": "^5.4.0"
   },
   "devDependencies": {
@@ -25,6 +25,9 @@
   },
   "overrides": {
     "follow-redirects": "1.16.1",
-    "ip-address": "10.7.5"
+    "ip-address": "10.7.5",
+    "cross-spawn": "7.1.2",
+    "brace-expansion": "1.1.22",
+    "@babel/core": "7.29.16"
   }
 }
