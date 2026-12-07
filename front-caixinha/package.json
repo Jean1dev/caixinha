@@ -43,7 +43,11 @@
     "follow-redirects": "1.16.1",
     "shell-quote": "1.12.0",
     "source-map-js": "1.2.2",
-    "brace-expansion": "1.1.21"
+    "brace-expansion": "1.1.21",
+    "ws@7": "7.5.14",
+    "ws@8": "8.23.1",
+    "terser": "5.51.4",
+    "cross-spawn": "7.1.2"
   },
   "devDependencies": {
     "@types/lodash.isequal": "^4.5.6",
