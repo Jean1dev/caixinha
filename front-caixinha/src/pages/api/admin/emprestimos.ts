@@ -5,6 +5,8 @@ import { authOptions } from '../auth/[...nextauth]'
 import { CAIXINHA_SERVICE } from '@/constants/ApiConts'
 import { isAdminEmail } from '@/features/admin/server/is-admin'
 
+// A function admin-emprestimos responde na rota gestao-emprestimos: rotas que
+// começam com "admin" são reservadas pelo host do Azure Functions.
 function getBaseUrl() {
   return (process.env.NEXT_PUBLIC_API_URL || CAIXINHA_SERVICE).replace(/\/$/, '')
 }
@@ -39,7 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (caixinhaId) params.caixinhaId = caixinhaId
 
   try {
-    const { data, status: httpStatus } = await axios.get(`${getBaseUrl()}/admin-emprestimos`, {
+    const { data, status: httpStatus } = await axios.get(`${getBaseUrl()}/gestao-emprestimos`, {
       params,
       timeout: 25_000,
       validateStatus: () => true,
