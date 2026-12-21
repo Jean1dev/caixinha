@@ -1,20 +1,34 @@
 const { ObjectId } = require('mongodb')
+const { Box } = require('caixinha-core/dist/src')
+const { ReportLoansByBox } = require('caixinha-core/dist/src/useCase')
 const middleware = require('../utils/middleware')
 const { connect, find } = require('../v2/mongo-operations')
-const mapLoan = require('../utils/map-loan')
+const { formatDate, moneyValue } = require('../utils/loan-schedule')
 
-const SITUACOES = {
-    AGUARDANDO_APROVACAO: 'AGUARDANDO_APROVACAO',
-    RECUSADO: 'RECUSADO',
-    EM_ABERTO: 'EM_ABERTO',
-    QUITADO: 'QUITADO'
+// caixinha-core situation -> situacao exposed to the front-end
+const SITUACAO = {
+    OPEN: 'EM_ABERTO',
+    PAID_OFF: 'QUITADO',
+    PENDING_APPROVAL: 'AGUARDANDO_APROVACAO',
+    REFUSED: 'RECUSADO'
 }
 
-// status filter -> situacoes it keeps
+// status filter -> caixinha-core situations it keeps
 const STATUS_FILTER = {
-    abertos: [SITUACOES.EM_ABERTO],
-    quitados: [SITUACOES.QUITADO],
-    todos: Object.values(SITUACOES)
+    abertos: ['OPEN'],
+    quitados: ['PAID_OFF'],
+    todos: Object.keys(SITUACAO)
+}
+
+const RESUMO_VAZIO = {
+    emAberto: 0,
+    quitados: 0,
+    aguardandoAprovacao: 0,
+    atrasados: 0,
+    valorEmprestado: 0,
+    valorTotal: 0,
+    valorRecebido: 0,
+    valorAReceber: 0
 }
 
 function badRequest(message) {
@@ -23,64 +37,86 @@ function badRequest(message) {
     return error
 }
 
-function situacaoDoEmprestimo(loan) {
-    if (loan.isPaidOff) return SITUACOES.QUITADO
-    if (loan.refusedReason) return SITUACOES.RECUSADO
-    if (!loan.approved) return SITUACOES.AGUARDANDO_APROVACAO
-    return SITUACOES.EM_ABERTO
-}
-
 function round2(value) {
     return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
-function resumo(emprestimos) {
-    const ativos = emprestimos.filter(e =>
-        e.situacao === SITUACOES.EM_ABERTO || e.situacao === SITUACOES.QUITADO
-    )
-
+function toResumo(summary) {
     return {
-        emAberto: emprestimos.filter(e => e.situacao === SITUACOES.EM_ABERTO).length,
-        quitados: emprestimos.filter(e => e.situacao === SITUACOES.QUITADO).length,
-        aguardandoAprovacao: emprestimos.filter(e => e.situacao === SITUACOES.AGUARDANDO_APROVACAO).length,
-        atrasados: emprestimos.filter(e => e.situacao === SITUACOES.EM_ABERTO && e.isOverdue).length,
-        valorEmprestado: round2(ativos.reduce((sum, e) => sum + e.valueRequested, 0)),
-        valorTotal: round2(ativos.reduce((sum, e) => sum + e.totalValue, 0)),
-        valorRecebido: round2(ativos.reduce((sum, e) => sum + e.totalPaid, 0)),
-        valorAReceber: round2(ativos.reduce((sum, e) => sum + e.remainingAmount, 0))
+        emAberto: summary.open,
+        quitados: summary.paidOff,
+        aguardandoAprovacao: summary.pendingApproval,
+        atrasados: summary.overdue,
+        valorEmprestado: summary.valueRequested,
+        valorTotal: summary.totalValue,
+        valorRecebido: summary.totalPaid,
+        valorAReceber: summary.remainingAmount
     }
 }
 
-function mapCaixinha(caixinha, situacoesPermitidas) {
-    const emprestimos = (caixinha.loans || [])
-        .map(loan => ({
-            ...mapLoan(loan, caixinha),
-            memberEmail: loan.member?.email || null,
-            situacao: situacaoDoEmprestimo(loan),
-            refusedReason: loan.refusedReason?.reason || null
+function somaResumos(resumos) {
+    return resumos.reduce((acc, r) => {
+        const out = {}
+        for (const key of Object.keys(RESUMO_VAZIO)) {
+            out[key] = round2(acc[key] + r[key])
+        }
+        return out
+    }, { ...RESUMO_VAZIO })
+}
+
+function toEmprestimo(item, rawLoan, caixinha) {
+    return {
+        uid: item.uid,
+        memberName: item.memberName,
+        memberEmail: item.memberEmail,
+        description: item.description,
+        date: formatDate(item.date),
+        situacao: SITUACAO[item.situation],
+        refusedReason: item.refusedReason,
+        approved: item.situation === 'OPEN' || item.situation === 'PAID_OFF',
+        isPaidOff: item.situation === 'PAID_OFF',
+        approvals: rawLoan?.approvals,
+        requiredNumberOfApprovals: rawLoan?.requiredNumberOfApprovals,
+        interest: moneyValue(rawLoan?.interest),
+        fees: moneyValue(rawLoan?.fees),
+        valueRequested: item.valueRequested,
+        totalValue: item.totalValue,
+        totalPaid: item.totalPaid,
+        remainingAmount: item.remainingAmount,
+        parcelas: item.installmentsCount,
+        paidInstallments: item.paidInstallments,
+        nextBillingDate: item.nextBillingDate ? formatDate(item.nextBillingDate) : null,
+        isOverdue: item.isOverdue,
+        overdueDays: item.overdueDays,
+        caixinha: caixinha.name,
+        caixinhaId: caixinha._id?.toString?.(),
+        billingDates: item.installments.map(installment => ({
+            valor: installment.value,
+            data: formatDate(installment.billingDate),
+            paidAmount: installment.paidAmount,
+            status: installment.status
         }))
-        .filter(e => situacoesPermitidas.includes(e.situacao))
-        .sort((a, b) => toTime(b) - toTime(a))
+    }
+}
+
+function mapCaixinha(caixinha, situations, today) {
+    const report = ReportLoansByBox(Box.fromJson(caixinha), { today, situations })
+    const rawLoans = new Map((caixinha.loans || []).map(loan => [loan.uid, loan]))
 
     return {
-        id: caixinha._id?.toString?.() || caixinha.id?.toString?.(),
+        id: caixinha._id?.toString?.(),
         name: caixinha.name,
         totalMembers: (caixinha.members || []).length,
-        resumo: resumo(emprestimos),
-        emprestimos
+        resumo: toResumo(report.summary),
+        emprestimos: report.loans.map(item => toEmprestimo(item, rawLoans.get(item.uid), caixinha))
     }
-}
-
-function toTime(emprestimo) {
-    const [day, month, year] = (emprestimo.date || '').split('/').map(Number)
-    return year ? Date.UTC(year, month - 1, day) : 0
 }
 
 async function adminEmprestimos(context, req) {
     const { caixinhaId, status = 'todos' } = req.query || {}
 
-    const situacoesPermitidas = STATUS_FILTER[status]
-    if (!situacoesPermitidas) {
+    const situations = STATUS_FILTER[status]
+    if (!situations) {
         throw badRequest(`status invalido: use ${Object.keys(STATUS_FILTER).join(', ')}`)
     }
 
@@ -94,15 +130,16 @@ async function adminEmprestimos(context, req) {
 
     await connect()
     const caixinhas = await find('caixinhas', filter)
+    const today = new Date()
 
     const result = caixinhas
-        .map(c => mapCaixinha(c, situacoesPermitidas))
+        .map(c => mapCaixinha(c, situations, today))
         .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
 
     context.res = {
         body: {
             caixinhas: result,
-            resumo: resumo(result.flatMap(c => c.emprestimos))
+            resumo: somaResumos(result.map(c => c.resumo))
         }
     }
 }

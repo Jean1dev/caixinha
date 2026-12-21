@@ -14,6 +14,11 @@ function loan(overrides) {
         approved: true,
         memberName: 'Jean',
         member: { name: 'Jean', email: 'jean@example.com' },
+        approvals: 2,
+        requiredNumberOfApprovals: 2,
+        description: 'emprestimo',
+        listOfMembersWhoHaveAlreadyApproved: [],
+        remainingAmount: { value: 300 },
         interest: { value: 0 },
         fees: { value: 0 },
         valueRequested: { value: 300 },
@@ -33,20 +38,22 @@ function loan(overrides) {
 const box = {
     _id: { toString: () => BOX_ID },
     name: 'Caixinha da familia',
-    members: [{ name: 'Jean' }, { name: 'Ana' }],
+    members: [{ name: 'Jean', email: 'jean@example.com' }, { name: 'Ana', email: 'ana@example.com' }],
+    currentBalance: { value: 1000 },
+    deposits: [],
     loans: [
-        loan({ uid: 'aberto', payments: [{ value: { value: 100 } }] }),
+        loan({ uid: 'aberto', payments: [{ value: { value: 100 }, date: '2026-07-01T12:00:00.000Z' }] }),
         loan({
             uid: 'quitado',
             isPaidOff: true,
             date: '2026-01-01T12:00:00.000Z',
-            payments: [{ value: { value: 300 } }]
+            payments: [{ value: { value: 300 }, date: '2026-02-01T12:00:00.000Z' }]
         }),
         loan({ uid: 'aguardando', approved: false, payments: [] }),
         loan({
             uid: 'recusado',
             approved: false,
-            refusedReason: { reason: 'sem saldo', member: { name: 'Ana' }, createdAt: '2026-06-02' }
+            refusedReason: { reason: 'sem saldo', member: { name: 'Ana', email: 'ana@example.com' }, createdAt: '2026-06-02' }
         })
     ]
 }
