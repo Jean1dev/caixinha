@@ -13,7 +13,7 @@
   "dependencies": {
     "@sentry/node": "^7.54.0",
     "amqplib": "^0.10.3",
-    "caixinha-core": "1.3.0",
+    "caixinha-core": "1.4.0",
     "moment": "^2.31.0",
     "mongodb": "^5.4.0"
   },

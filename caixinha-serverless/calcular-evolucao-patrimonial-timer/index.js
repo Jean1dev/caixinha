@@ -23,7 +23,7 @@ module.exports = async function (_context, _myTimer) {
 
     for (const iterator of boxes) {
         try {
-            const result = CalculateAssetDevlopment(iterator, new Date().getMonth() + 1)
+            const result = CalculateAssetDevlopment(iterator)
             await insertDocument('evolucaoPatrimonial', { idCaixinha: iterator.id, ...result })   
         } catch (error) {
             asyncAPM(error)
